@@ -6,6 +6,9 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Commitment planning (`finops_analytics.commitments`): the saving-maximising level as
+  the discount quantile of usage, a rolling backtest of five rules against the
+  hindsight optimum, and the break-even fall in usage for a commitment.
 - Attribution of a change in spend to accounts, services, regions and SKUs
   (`attribution.explain`), with an additive same-weekday baseline so the parts sum to
   the total.

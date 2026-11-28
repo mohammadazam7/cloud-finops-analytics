@@ -7,8 +7,8 @@ format: where the money goes, where it is heading, why it moved, and how much a
 commitment would save.
 
 > **Status:** in development. FOCUS ingestion, the dbt cost models and the governed
-> metric layer, forecasting, anomaly detection and attribution of a change in spend to
-> its drivers are in place; commitment planning is next. See the
+> metric layer, forecasting, anomaly detection, attribution of a change in spend and
+> commitment planning are in place; account health scoring is next. See the
 > [roadmap](docs/ROADMAP.md) for milestone dates.
 
 ## Results at a glance
@@ -66,6 +66,49 @@ drove total spend on each one's days:
 Attribution answers what moved the total, so a 9 USD spike is buried under the ordinary
 movement of a service that costs thousands a day. Small anomalies are the detector's
 job, one series at a time; the two tools are meant to be used together.
+
+### What would a commitment save?
+
+A savings plan buys a fixed amount of usage every day at a discount, used or not. Each
+committed dollar saves the discount on a day it is used and loses the rest on a day it
+is not, so it pays to keep raising the commitment only while the chance of using the
+next dollar is above one minus the discount. The level that would have saved the most
+on a history is therefore the discount quantile of daily usage: with a 28% discount,
+the 28th percentile, well below the average. `finops_analytics.commitments.best_level`
+computes it, and a test checks it against trying every level.
+
+On the synthetic history's last 90 days of compute usage (6,850 USD a day on average at
+the on-demand price):
+
+| Commit to | Level per day | Usage can fall to |
+|---|---|---|
+| the minimum day | 5,563 USD | 58% before it loses money |
+| the best past level (28th percentile) | 6,124 USD | 64% |
+| the average | 6,850 USD | 72% |
+
+The best past level would have saved 23.95% on those 90 days with 98.8% of the
+commitment used. But a commitment is a bet on the next year, so each rule is also
+scored the honest way: choose from 90 days, score on the following 90, 19 times across
+the two years. Saving as a share of on-demand cost:
+
+| Rule | Usage growing (as generated) | Usage shrinking (history reversed) |
+|---|---|---|
+| Minimum of the past 90 days | 21.44% | 23.37% |
+| Best past level | 23.80% | 23.78% |
+| Average of the past 90 days | 23.91% | 23.17% |
+| Best level on the trend | 23.86% | 23.83% |
+| Best level in hindsight (not achievable) | 23.94% | 23.93% |
+
+Committing to the average looks best while usage grows, because the past understates
+the future, and is the worst of the four rules when usage shrinks. Fitting a trend first
+and choosing the level for where usage is heading is about 0.1 points from hindsight in
+both directions. The differences are small here because this synthetic usage is smooth;
+real usage with sharper swings would spread the rules further apart.
+
+Two limits: the data is daily, and real commitments are hourly, so a day above the
+commitment can still hide hours below it and these savings are an upper bound. And the
+planner covers one commitment type on one service category; it does not yet choose
+between one-year and three-year terms.
 
 ## What this demonstrates
 

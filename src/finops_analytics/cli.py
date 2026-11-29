@@ -10,7 +10,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
+import pyarrow.parquet as pq
 
+from finops_analytics import accounts as account_trends
 from finops_analytics import forecast as forecasting
 from finops_analytics import metrics as metric_layer
 from finops_analytics import raw_zone
@@ -55,7 +57,52 @@ def _parser() -> argparse.ArgumentParser:
     f.add_argument("--horizon", type=int, default=28, help="days ahead to forecast")
     f.add_argument("--initial", type=int, default=365, help="days of history before fold 1")
     f.add_argument("--level", type=float, default=0.8, help="prediction interval level")
+    a = sub.add_parser("accounts", help="which accounts are growing or shrinking")
+    a.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
+    a.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
+    a.add_argument("--window", type=int, default=28, help="days in each period, in whole weeks")
+    a.add_argument("--threshold", type=float, default=0.10, help="change that counts")
+    a.add_argument(
+        "--backtest",
+        action="store_true",
+        help="plant slides and climbs and report how many days the status takes to follow",
+    )
     return p
+
+
+def _accounts(args: argparse.Namespace) -> int:
+    path = args.raw / args.table / f"{args.table}.parquet"
+    if not path.exists():
+        print(f"no charges at {path}; run 'finops synthesize' or 'finops load-sample' first")
+        return 2
+    charges = pq.read_table(path)
+    try:
+        settings = account_trends.Settings(args.window, args.threshold)
+        if args.backtest:
+            _, series = account_trends.account_series(charges)
+            for target in (0.3, 2.0):
+                results = [
+                    account_trends.backtest(
+                        series, account_trends.Settings(window, threshold), target=target
+                    )
+                    for window in (7, 14, 28)
+                    for threshold in (0.05, 0.10, 0.20)
+                ]
+                print(account_trends.format_backtests(results) + "\n")
+            return 0
+        cards = account_trends.scorecard(charges, settings)
+    except account_trends.AccountError as err:
+        print(f"cannot read account trends: {err}")
+        return 2
+    names = dict(
+        zip(
+            charges["SubAccountId"].to_pylist(),
+            charges["SubAccountName"].to_pylist(),
+            strict=True,
+        )
+    )
+    print(account_trends.format_scorecard(cards, settings, names))
+    return 0
 
 
 def daily_spend(warehouse: Path, service: str | None) -> list[float]:
@@ -141,6 +188,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _metric(args.name, args.by, args.warehouse, args.sql)
     if args.command == "forecast":
         return _forecast(args)
+    if args.command == "accounts":
+        return _accounts(args)
     if args.command == "verify":
         problems = raw_zone.verify(args.out)
         for p in problems:

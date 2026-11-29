@@ -7,8 +7,8 @@ format: where the money goes, where it is heading, why it moved, and how much a
 commitment would save.
 
 > **Status:** in development. FOCUS ingestion, the dbt cost models and the governed
-> metric layer, forecasting, anomaly detection, attribution of a change in spend and
-> commitment planning are in place; account health scoring is next. See the
+> metric layer, forecasting, anomaly detection, attribution of a change in spend,
+> commitment planning and account trends are in place; cohort analysis is next. See the
 > [roadmap](docs/ROADMAP.md) for milestone dates.
 
 ## Results at a glance
@@ -110,6 +110,57 @@ commitment can still hide hours below it and these savings are an upper bound. A
 planner covers one commitment type on one service category; it does not yet choose
 between one-year and three-year terms.
 
+### Which accounts are changing course?
+
+A forecast is about the total and the anomaly detector about single days. Neither says
+that one team's account has been shrinking for a month, which is what leaves a
+commitment unused. `finops accounts` compares each account's last 28 days with the 28
+before and calls it growing or shrinking when the level moved by 10% or more. The level
+is the median cost of each weekday, summed, so a spike of a few days does not read as
+growth and then, four weeks later, as a decline.
+
+On the synthetic history all 18 accounts read as steady, between -0.0% and +4.9%, which
+is correct: the generator grows every account at the same rate and plants no account
+that changes course. So the useful question is how late the status would be if one did.
+`finops accounts --backtest` plants one at a time (an account sliding in a straight line
+to 30% of its spend over 90 days, at 10 starting days in each of the 18 accounts) and
+counts the days until the status follows:
+
+```text
+A slide to 30% of the account's spend over 90 days, planted 180 times
+window  threshold     found  median delay  slowest  of the move made  false days
+     7         5%   180/180       10 days  23 days               11%       4.45%
+     7        10%   180/180       49 days  72 days               54%       0.95%
+     7        20%    12/180       40 days  92 days               44%       0.50%
+    14         5%   180/180       14 days  21 days               16%       2.52%
+    14        10%   180/180       24 days  40 days               27%       1.11%
+    14        20%   180/180       81 days  89 days               90%       0.83%
+    28         5%   180/180       22 days  27 days               24%       0.48%
+    28        10%   180/180       29 days  33 days               32%       0.00%
+    28        20%   180/180       45 days  55 days               50%       0.00%
+```
+
+"False days" is the share of account-days in the untouched history with a status other
+than steady. Three things to read from it:
+
+- **The default is about a month late.** With 28 days and 10%, every slide is found, in
+  29 days at the median and 33 at worst, when a third of the fall has already happened,
+  and no untouched day is misread. That delay is the price of the window: the status
+  can only move once the recent period differs from the earlier one.
+- **A lower threshold is faster and noisier.** 5% on a 14-day window finds the slide in
+  14 days and misreads 2.5% of ordinary days, about one day in 40 for every account.
+- **A one-week window is not a shortcut.** A slide this gradual moves spend by at most
+  about 5% of its starting level from one week to the next, so a 10% weekly threshold
+  only trips once the account has lost over a third of its spend (49 days at the
+  median). The median of one value per weekday also gives no protection from spikes,
+  which is where its false days come from.
+
+A climb to twice the spend over 90 days is found in 21 days at the median with the
+default. These delays are for planted straight-line ramps in synthetic data with mild
+noise (about 7% a day on each series); real accounts are noisier and will need a wider
+threshold or be later. The command reads the raw zone, so it runs before the warehouse
+is built.
+
 ## What this demonstrates
 
 - Billing data modelled to the FOCUS specification, with conformance checks on input.
@@ -196,6 +247,8 @@ make models                                # dbt build on DuckDB
 finops metric commitment_utilization --by provider
 finops metric effective_cost --by month --by service_category
 finops metric effective_cost --by team --sql   # print the SQL instead
+finops accounts                            # which accounts are growing or shrinking
+finops accounts --backtest                 # how late that status is on planted ramps
 ```
 
 Definitions live in [metrics/metrics.yml](metrics/metrics.yml); the

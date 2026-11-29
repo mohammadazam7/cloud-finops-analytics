@@ -16,7 +16,8 @@ items are done.
       detection with attribution to service, account, region and SKU.
 - [ ] **M4: Commitments and accounts** (Nov 20 to Nov 27). Commitment planning as an
       optimisation over the usage distribution, with expected savings and risk (done);
-      account health, expansion and churn-risk scoring; cohort analysis.
+      a growing or shrinking status per account with its detection delay measured
+      (done); cohort analysis.
 - [ ] **M5: Reporting and Spend Atlas** (Nov 28 to Dec 6). LookML model validated in
       CI, an automated monthly business review, and an interactive 3D web app.
 - [ ] **M6: v1.0** (Dec 7 to Dec 11). Problem statement, quarterly roadmap, executive

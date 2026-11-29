@@ -6,6 +6,9 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops accounts`: a growing, steady or shrinking status per account from two
+  28-day periods compared on weekday medians, and a backtest that plants slides and
+  climbs to measure how many days the status takes to follow and how often it is wrong.
 - Commitment planning (`finops_analytics.commitments`): the saving-maximising level as
   the discount quantile of usage, a rolling backtest of five rules against the
   hindsight optimum, and the break-even fall in usage for a commitment.

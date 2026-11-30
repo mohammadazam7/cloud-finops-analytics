@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops review YYYY-MM`: the monthly business review as Markdown, drawn from
+  attribution, anomaly detection and account trends, with months compared per day.
 - `finops accounts`: a growing, steady or shrinking status per account from two
   28-day periods compared on weekday medians, and a backtest that plants slides and
   climbs to measure how many days the status takes to follow and how often it is wrong.

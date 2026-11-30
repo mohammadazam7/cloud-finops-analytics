@@ -17,6 +17,7 @@ from finops_analytics import forecast as forecasting
 from finops_analytics import metrics as metric_layer
 from finops_analytics import raw_zone
 from finops_analytics.focus import check, load_csv, normalise
+from finops_analytics.review import ReviewError, month_of, monthly_review
 from finops_analytics.sample_data import ATTRIBUTION, SAMPLE_100K, download
 from finops_analytics.synthetic import SyntheticConfig, generate
 
@@ -67,7 +68,31 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="plant slides and climbs and report how many days the status takes to follow",
     )
+    r = sub.add_parser("review", help="write the monthly business review as Markdown")
+    r.add_argument("month", help="the month to review, as YYYY-MM")
+    r.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
+    r.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
+    r.add_argument("--out", type=Path, help="write the review here instead of printing it")
     return p
+
+
+def _review(args: argparse.Namespace) -> int:
+    path = args.raw / args.table / f"{args.table}.parquet"
+    if not path.exists():
+        print(f"no charges at {path}; run 'finops synthesize' or 'finops load-sample' first")
+        return 2
+    try:
+        text = monthly_review(pq.read_table(path), month_of(args.month))
+    except ReviewError as err:
+        print(f"finops: {err}")
+        return 2
+    if args.out is None:
+        print(text, end="")
+    else:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+        print(f"review written to {args.out}")
+    return 0
 
 
 def _accounts(args: argparse.Namespace) -> int:
@@ -190,6 +215,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _forecast(args)
     if args.command == "accounts":
         return _accounts(args)
+    if args.command == "review":
+        return _review(args)
     if args.command == "verify":
         problems = raw_zone.verify(args.out)
         for p in problems:

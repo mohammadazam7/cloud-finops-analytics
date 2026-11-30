@@ -8,7 +8,7 @@ commitment would save.
 
 > **Status:** in development. FOCUS ingestion, the dbt cost models and the governed
 > metric layer, forecasting, anomaly detection, attribution of a change in spend,
-> commitment planning and account trends are in place; cohort analysis is next. See the
+> commitment planning, account trends and the monthly review are in place. See the
 > [roadmap](docs/ROADMAP.md) for milestone dates.
 
 ## Results at a glance
@@ -161,6 +161,45 @@ noise (about 7% a day on each series); real accounts are noisier and will need a
 threshold or be later. The command reads the raw zone, so it runs before the warehouse
 is built.
 
+### The monthly review
+
+`finops review 2025-07` writes the monthly business review as Markdown from the modules
+above: the month against the one before per day, what moved by service and by account,
+the incidents inside the month, and the accounts changing course on its last day. The
+review adds arithmetic and wording and no figure of its own. For July 2025 of the
+synthetic history it begins and ends:
+
+```text
+# Cloud spend review: July 2025
+
+Usage cost was 249,383 over 31 days, 8,045 a day. June was 228,413 over 30 days,
+7,614 a day. Per day that is +5.7%.
+
+## What moved
+
+Against what the 28 days before the month predict for the same weekdays (238,514), the
+month came in at 249,383: +10,869, or +4.6%.
+
+## What spiked
+
+| Account | Service | Region | Days | Cost above baseline |
+|---|---|---|---|---|
+| platform-prod | Amazon Elastic Compute Cloud | us-east-1 | Jul 8 to Jul 10 | 6,660 |
+| search-prod | Amazon Virtual Private Cloud | us-west-2 | Jul 19 to Jul 31 | 2,863 |
+| data-prod | Azure Machine Learning | eastus | Jul 28 to Jul 29 | 453 |
+| web-prod | Amazon CloudFront | us-east-1 | Jul 25 | 267 |
+
+4 incidents, 10,242 above baseline in total, 4.1% of the month's usage cost.
+```
+
+Read together, the two sections say the month ran 10,869 over expectation and the
+incidents add up to 10,242 above their own baselines, about the size of the overrun.
+The two figures use different baselines, so they are compared and not subtracted.
+Months are compared per day because July has one more day than June. A test checks
+that a review written with only the data up to the month's end is identical, so it
+does not look ahead. The lines are wrapped here; the command writes each paragraph on
+one line.
+
 ## What this demonstrates
 
 - Billing data modelled to the FOCUS specification, with conformance checks on input.
@@ -249,6 +288,7 @@ finops metric effective_cost --by month --by service_category
 finops metric effective_cost --by team --sql   # print the SQL instead
 finops accounts                            # which accounts are growing or shrinking
 finops accounts --backtest                 # how late that status is on planted ramps
+finops review 2025-07                      # the monthly business review as Markdown
 ```
 
 Definitions live in [metrics/metrics.yml](metrics/metrics.yml); the

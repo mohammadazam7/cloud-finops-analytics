@@ -19,6 +19,7 @@ items are done.
       a growing or shrinking status per account with its detection delay measured
       (done); cohort analysis.
 - [ ] **M5: Reporting and Spend Atlas** (Nov 28 to Dec 6). LookML model validated in
-      CI, an automated monthly business review, and an interactive 3D web app.
+      CI, an automated monthly business review (done Nov 30), and an interactive 3D
+      web app.
 - [ ] **M6: v1.0** (Dec 7 to Dec 11). Problem statement, quarterly roadmap, executive
       readout with recommendations, architecture notes, decision records and release.

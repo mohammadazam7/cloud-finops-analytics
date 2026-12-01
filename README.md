@@ -200,6 +200,33 @@ that a review written with only the data up to the month's end is identical, so 
 does not look ahead. The lines are wrapped here; the command writes each paragraph on
 one line.
 
+### Will the month come in under budget?
+
+`finops budget 300000 --as-of 2026-07-05` projects the month from what is known on that
+day: the spend so far plus a forecast of the days left, from the model that won the
+forecast backtest. It then replays the same projection on each of the last twelve
+months, cut at the same day, and reports how far off it was:
+
+```text
+July 2026, as of Jul 5 with 26 days left
+  spent so far              45,880
+  forecast for rest        252,006
+  projected month          297,886
+  budget                   300,000
+  projected - budget        -2,114  (-0.7%)
+
+On day 5 of the last 12 months this projection was off by 0.7% at the median and -4.2% at worst.
+Allowing for errors that size, the month ends between 293,837 and 310,798.
+Verdict: too close to call: the budget is inside the range of past errors.
+```
+
+On July 25 the same command projects 293,392, says the projection has been within 0.4%
+on that day of every one of the last twelve months, and calls it under budget. July
+came to 292,620. A projection made on day 5 and one made on day 25 deserve different
+confidence, and the track record is what says how different. The range is the span of
+past errors, not a statistical interval, and twelve months is a small sample; the data
+is synthetic.
+
 ## What this demonstrates
 
 - Billing data modelled to the FOCUS specification, with conformance checks on input.
@@ -289,6 +316,7 @@ finops metric effective_cost --by team --sql   # print the SQL instead
 finops accounts                            # which accounts are growing or shrinking
 finops accounts --backtest                 # how late that status is on planted ramps
 finops review 2025-07                      # the monthly business review as Markdown
+finops budget 300000 --as-of 2026-07-05    # the month projected against a budget
 ```
 
 Definitions live in [metrics/metrics.yml](metrics/metrics.yml); the

@@ -10,12 +10,15 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import pyarrow.parquet as pq
 
 from finops_analytics import accounts as account_trends
+from finops_analytics import budget as budget_check
 from finops_analytics import forecast as forecasting
 from finops_analytics import metrics as metric_layer
 from finops_analytics import raw_zone
+from finops_analytics.anomalies import daily_series
 from finops_analytics.focus import check, load_csv, normalise
 from finops_analytics.review import ReviewError, month_of, monthly_review
 from finops_analytics.sample_data import ATTRIBUTION, SAMPLE_100K, download
@@ -73,7 +76,34 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
     r.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
     r.add_argument("--out", type=Path, help="write the review here instead of printing it")
+    b = sub.add_parser("budget", help="project the month against a budget")
+    b.add_argument("amount", type=float, help="the budget for the month's usage cost")
+    b.add_argument("--as-of", required=True, help="the last day of known spend, YYYY-MM-DD")
+    b.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
+    b.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
     return p
+
+
+def _budget(args: argparse.Namespace) -> int:
+    path = args.raw / args.table / f"{args.table}.parquet"
+    if not path.exists():
+        print(f"no charges at {path}; run 'finops synthesize' or 'finops load-sample' first")
+        return 2
+    try:
+        as_of = dt.date.fromisoformat(args.as_of)
+    except ValueError:
+        print(f"finops: {args.as_of!r} is not a date; write it as YYYY-MM-DD")
+        return 2
+    days, series = daily_series(pq.read_table(path))
+    total = np.sum(list(series.values()), axis=0)
+    try:
+        projection = budget_check.project(days, total, as_of)
+        record = budget_check.track_record(days, total, as_of)
+        print(budget_check.format_check(args.amount, projection, record))
+    except budget_check.BudgetError as err:
+        print(f"finops: {err}")
+        return 2
+    return 0
 
 
 def _review(args: argparse.Namespace) -> int:
@@ -217,6 +247,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _accounts(args)
     if args.command == "review":
         return _review(args)
+    if args.command == "budget":
+        return _budget(args)
     if args.command == "verify":
         problems = raw_zone.verify(args.out)
         for p in problems:

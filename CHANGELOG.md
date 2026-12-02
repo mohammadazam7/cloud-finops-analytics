@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops budget AMOUNT --as-of DATE`: the month projected against a budget, with the
+  error of the same projection on the last twelve months at the same day.
 - `finops review YYYY-MM`: the monthly business review as Markdown, drawn from
   attribution, anomaly detection and account trends, with months compared per day.
 - `finops accounts`: a growing, steady or shrinking status per account from two

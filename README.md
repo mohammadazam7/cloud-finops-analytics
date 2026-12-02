@@ -223,7 +223,25 @@ Verdict: too close to call: the budget is inside the range of past errors.
 On July 25 the same command projects 293,392, says the projection has been within 0.4%
 on that day of every one of the last twelve months, and calls it under budget. July
 came to 292,620. A projection made on day 5 and one made on day 25 deserve different
-confidence, and the track record is what says how different. The range is the span of
+confidence, and the track record is what says how different. The command ends with
+that record for six days of the month:
+
+```text
+The same projection on the last 12 months, by the day it was made:
+  day  median error    worst
+    1          0.6%    +2.1%
+    5          0.7%    -4.2%
+   10          0.7%   +11.1%
+   15          0.4%    +6.8%
+   20          0.2%    -0.8%
+   25          0.1%    -0.4%
+```
+
+The typical error shrinks as the month fills in, but the worst one does not: the
+largest miss is on day 10. The forecast repeats the last week it saw, so a projection
+made in the week of a cost spike carries the spike to the end of the month. The median
+is the error to expect and the worst is the reason to look at the anomaly list before
+trusting a projection that has just jumped. The range is the span of
 past errors, not a statistical interval, and twelve months is a small sample; the data
 is synthetic.
 

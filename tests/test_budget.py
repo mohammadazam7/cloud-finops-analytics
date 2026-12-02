@@ -103,3 +103,30 @@ def test_the_command(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     assert main(["budget", "300000", "--as-of", "July", "--raw", str(tmp_path)]) == 2
     assert main(["budget", "300000", "--as-of", "2031-01-05", "--raw", str(tmp_path)]) == 2
     assert main(["budget", "300000", "--as-of", "2026-07-05", "--raw", str(tmp_path / "x")]) == 2
+
+
+def test_accuracy_by_day_uses_the_same_months_and_tightens_on_the_synthetic_history() -> None:
+    days, series = daily_series(generate().charges)
+    total = np.sum(list(series.values()), axis=0)
+    rows = budget.accuracy_by_day(days, total, dt.date(2026, 7, 17))
+    assert [day for day, _ in rows] == [1, 5, 10, 15, 20, 25]
+    assert all(len(record.errors) == 12 for _, record in rows)
+    # The row for a day is exactly that day's own track record.
+    assert rows[1][1] == budget.track_record(days, total, dt.date(2026, 7, 5))
+    medians = [record.median_abs for _, record in rows]
+    assert medians[2] > medians[3] > medians[4] > medians[5]  # the typical error shrinks
+    # The worst error does not shrink steadily: a projection made in the week of an
+    # incident copies the incident forward, and the largest miss is on day 10.
+    worst = [abs(record.worst) for _, record in rows]
+    assert max(worst) == worst[2] > 0.10 and worst[-1] < 0.01
+    text = budget.format_accuracy(rows)
+    lines = text.splitlines()
+    assert lines[0] == "The same projection on the last 12 months, by the day it was made:"
+    assert len(lines) == 8 and lines[2].split()[0] == "1" and lines[-1].split()[0] == "25"
+
+
+def test_accuracy_by_day_on_a_flat_history_is_exact_on_every_day() -> None:
+    days, total = flat(300)
+    rows = budget.accuracy_by_day(days, total, dt.date(2025, 9, 10), months=3)
+    assert all(record.median_abs == pytest.approx(0.0, abs=1e-12) for _, record in rows)
+    assert "0.0%" in budget.format_accuracy(rows)

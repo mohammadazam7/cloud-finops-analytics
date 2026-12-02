@@ -100,6 +100,8 @@ def _budget(args: argparse.Namespace) -> int:
         projection = budget_check.project(days, total, as_of)
         record = budget_check.track_record(days, total, as_of)
         print(budget_check.format_check(args.amount, projection, record))
+        by_day = budget_check.accuracy_by_day(days, total, as_of)
+        print("\n" + budget_check.format_accuracy(by_day))
     except budget_check.BudgetError as err:
         print(f"finops: {err}")
         return 2

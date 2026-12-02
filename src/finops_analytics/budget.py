@@ -132,3 +132,31 @@ def format_check(budget: float, projection: Projection, record: TrackRecord) -> 
         f"Verdict: {verdict}.",
     ]
     return "\n".join(lines)
+
+
+CHECKPOINTS = (1, 5, 10, 15, 20, 25)
+
+
+def accuracy_by_day(
+    days: Sequence[dt.date],
+    total: np.ndarray,
+    as_of: dt.date,
+    checkpoints: Sequence[int] = CHECKPOINTS,
+    months: int = 12,
+) -> list[tuple[int, TrackRecord]]:
+    """The track record of the projection at several days of the month, over the same
+    earlier months that ``track_record`` uses for ``as_of``. It answers "from which day
+    is this projection worth acting on?", which one day's record cannot."""
+    first = as_of.replace(day=1)
+    return [(day, track_record(days, total, first.replace(day=day), months)) for day in checkpoints]
+
+
+def format_accuracy(rows: Sequence[tuple[int, TrackRecord]]) -> str:
+    months = len(rows[0][1].errors)
+    lines = [
+        f"The same projection on the last {months} months, by the day it was made:",
+        f"{'day':>5}{'median error':>14}{'worst':>9}",
+    ]
+    for day, record in rows:
+        lines.append(f"{day:>5}{record.median_abs:>14.1%}{record.worst:>+9.1%}")
+    return "\n".join(lines)

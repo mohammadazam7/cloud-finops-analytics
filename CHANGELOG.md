@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops budget` ends with the projection's track record at six days of the month.
 - `finops budget AMOUNT --as-of DATE`: the month projected against a budget, with the
   error of the same projection on the last twelve months at the same day.
 - `finops review YYYY-MM`: the monthly business review as Markdown, drawn from

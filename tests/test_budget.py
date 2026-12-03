@@ -130,3 +130,49 @@ def test_accuracy_by_day_on_a_flat_history_is_exact_on_every_day() -> None:
     rows = budget.accuracy_by_day(days, total, dt.date(2025, 9, 10), months=3)
     assert all(record.median_abs == pytest.approx(0.0, abs=1e-12) for _, record in rows)
     assert "0.0%" in budget.format_accuracy(rows)
+
+
+def test_the_robust_forecast_ignores_a_spike_in_the_last_week() -> None:
+    days, total = flat(200)
+    spiked = total.copy()
+    cut = days.index(dt.date(2025, 4, 10))
+    spiked[cut - 2 : cut + 1] = 400.0  # three days at four times the usual cost
+    calm = budget.project(days, total, dt.date(2025, 4, 10), "robust")
+    robust = budget.project(days, spiked, dt.date(2025, 4, 10), "robust")
+    copied = budget.project(days, spiked, dt.date(2025, 4, 10))
+    assert calm.rest == pytest.approx(2000.0)
+    assert robust.rest == pytest.approx(2000.0)  # the forecast of the rest is unmoved
+    assert copied.rest > 2500.0  # repeating last week repeats the spike in every week left
+    assert robust.month_to_date == copied.month_to_date == 1000.0 + 3 * 300.0
+
+
+def test_the_robust_forecast_follows_a_steady_trend() -> None:
+    days = [START + dt.timedelta(days=i) for i in range(200)]
+    total = 100.0 + np.arange(200, dtype=float)  # one more every day
+    as_of = dt.date(2025, 4, 10)
+    p = budget.project(days, total, as_of, "robust")
+    actual = float(total[days.index(as_of) + 1 : days.index(dt.date(2025, 4, 30)) + 1].sum())
+    assert p.rest == pytest.approx(actual, rel=0.01)
+
+
+def test_on_the_synthetic_history_the_two_methods_trade_typical_for_worst_error() -> None:
+    days, series = daily_series(generate().charges)
+    total = np.sum(list(series.values()), axis=0)
+    last = dict(budget.accuracy_by_day(days, total, dt.date(2026, 7, 17)))
+    robust = dict(budget.accuracy_by_day(days, total, dt.date(2026, 7, 17), method="robust"))
+    # Where an incident sat in the copied week, the robust forecast is far closer...
+    assert abs(last[10].worst) > 0.10 > 0.02 > abs(robust[10].worst)
+    assert abs(robust[15].worst) < abs(last[15].worst)
+    # ...and in the first days of a month it is the less accurate of the two.
+    assert robust[1].median_abs > last[1].median_abs
+    assert robust[5].median_abs > last[5].median_abs
+
+
+def test_an_unknown_method_and_a_short_history_are_refused() -> None:
+    days, total = flat(200)
+    with pytest.raises(BudgetError, match="method must be one of last_week, robust"):
+        budget.project(days, total, dt.date(2025, 4, 10), "magic")
+    from finops_analytics.forecast import ForecastError
+
+    with pytest.raises(ForecastError, match="eight weeks"):
+        budget.robust_rest(np.ones(40), 5)

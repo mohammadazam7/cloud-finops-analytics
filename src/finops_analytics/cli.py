@@ -79,6 +79,13 @@ def _parser() -> argparse.ArgumentParser:
     b = sub.add_parser("budget", help="project the month against a budget")
     b.add_argument("amount", type=float, help="the budget for the month's usage cost")
     b.add_argument("--as-of", required=True, help="the last day of known spend, YYYY-MM-DD")
+    b.add_argument(
+        "--method",
+        choices=budget_check.METHODS,
+        default="last_week",
+        help="how the remaining days are forecast: repeat the last week with drift, or the "
+        "median of each weekday over four weeks, which one bad week cannot steer",
+    )
     b.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
     b.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
     return p
@@ -97,10 +104,10 @@ def _budget(args: argparse.Namespace) -> int:
     days, series = daily_series(pq.read_table(path))
     total = np.sum(list(series.values()), axis=0)
     try:
-        projection = budget_check.project(days, total, as_of)
-        record = budget_check.track_record(days, total, as_of)
+        projection = budget_check.project(days, total, as_of, args.method)
+        record = budget_check.track_record(days, total, as_of, method=args.method)
         print(budget_check.format_check(args.amount, projection, record))
-        by_day = budget_check.accuracy_by_day(days, total, as_of)
+        by_day = budget_check.accuracy_by_day(days, total, as_of, method=args.method)
         print("\n" + budget_check.format_accuracy(by_day))
     except budget_check.BudgetError as err:
         print(f"finops: {err}")

@@ -62,8 +62,34 @@ def _month_end(day: dt.date) -> dt.date:
     return day.replace(day=calendar.monthrange(day.year, day.month)[1])
 
 
-def project(days: Sequence[dt.date], total: np.ndarray, as_of: dt.date) -> Projection:
+METHODS = ("last_week", "robust")
+
+
+def robust_rest(known: np.ndarray, days_left: int) -> np.ndarray:
+    """A forecast of the next ``days_left`` days that one bad week cannot steer.
+
+    ``seasonal_drift`` repeats the last week it saw, so a cost spike in that week is
+    copied into every remaining week of the month. This takes, for each weekday, the
+    median of its last four occurrences, which a spike of up to a week barely moves,
+    and adds the drift between that four-week level and the four weeks before it.
+    """
+    if len(known) < 56:
+        raise ForecastError("the robust forecast needs eight weeks of history")
+    recent = known[-28:].reshape(4, 7)
+    earlier = known[-56:-28].reshape(4, 7)
+    shape = np.median(recent, axis=0)  # one value per weekday, oldest weekday first
+    per_day = float(shape.sum() - np.median(earlier, axis=0).sum()) / 7 / 28
+    steps = np.arange(1, days_left + 1)
+    # The four-week median describes the level about two weeks ago.
+    return np.asarray(shape[(steps - 1) % 7] + per_day * (steps + 14))
+
+
+def project(
+    days: Sequence[dt.date], total: np.ndarray, as_of: dt.date, method: str = "last_week"
+) -> Projection:
     """The month containing ``as_of``, projected from what was known at the end of it."""
+    if method not in METHODS:
+        raise BudgetError(f"method must be one of {', '.join(METHODS)}")
     position = {day: i for i, day in enumerate(days)}
     first = as_of.replace(day=1)
     if as_of not in position or first not in position:
@@ -76,14 +102,19 @@ def project(days: Sequence[dt.date], total: np.ndarray, as_of: dt.date) -> Proje
     to_date = float(known[position[first] :].sum())
     days_left = (_month_end(as_of) - as_of).days
     try:
-        rest = float(seasonal_drift(known, days_left).sum()) if days_left else 0.0
+        forecast = robust_rest if method == "robust" else seasonal_drift
+        rest = float(forecast(known, days_left).sum()) if days_left else 0.0
     except ForecastError as err:
         raise BudgetError(f"cannot forecast the rest of the month: {err}") from None
     return Projection(as_of, to_date, days_left, rest, to_date + rest)
 
 
 def track_record(
-    days: Sequence[dt.date], total: np.ndarray, as_of: dt.date, months: int = 12
+    days: Sequence[dt.date],
+    total: np.ndarray,
+    as_of: dt.date,
+    months: int = 12,
+    method: str = "last_week",
 ) -> TrackRecord:
     """Replay the projection on up to ``months`` earlier months, each cut at the same day
     of the month as ``as_of`` (or its last day, for a shorter month), against the
@@ -98,7 +129,7 @@ def track_record(
         if cursor not in position or position[cursor] < MIN_HISTORY:
             break
         actual = float(total[position[cursor] : position[end] + 1].sum())
-        errors.append(project(days, total, cut).projected / actual - 1)
+        errors.append(project(days, total, cut, method).projected / actual - 1)
     if not errors:
         raise BudgetError("there is no earlier full month to check the projection against")
     return TrackRecord(tuple(reversed(errors)))
@@ -143,12 +174,16 @@ def accuracy_by_day(
     as_of: dt.date,
     checkpoints: Sequence[int] = CHECKPOINTS,
     months: int = 12,
+    method: str = "last_week",
 ) -> list[tuple[int, TrackRecord]]:
     """The track record of the projection at several days of the month, over the same
     earlier months that ``track_record`` uses for ``as_of``. It answers "from which day
     is this projection worth acting on?", which one day's record cannot."""
     first = as_of.replace(day=1)
-    return [(day, track_record(days, total, first.replace(day=day), months)) for day in checkpoints]
+    return [
+        (day, track_record(days, total, first.replace(day=day), months, method))
+        for day in checkpoints
+    ]
 
 
 def format_accuracy(rows: Sequence[tuple[int, TrackRecord]]) -> str:

@@ -241,7 +241,25 @@ The typical error shrinks as the month fills in, but the worst one does not: the
 largest miss is on day 10. The forecast repeats the last week it saw, so a projection
 made in the week of a cost spike carries the spike to the end of the month. The median
 is the error to expect and the worst is the reason to look at the anomaly list before
-trusting a projection that has just jumped. The range is the span of
+trusting a projection that has just jumped.
+
+`--method robust` forecasts the remaining days from the median of each weekday over the
+last four weeks, which one bad week cannot steer. On the same twelve months:
+
+| Day | Last week, median | Last week, worst | Robust, median | Robust, worst |
+|---|---|---|---|---|
+| 1 | 0.6% | +2.1% | 1.0% | -3.1% |
+| 5 | 0.7% | -4.2% | 1.0% | -2.9% |
+| 10 | 0.7% | +11.1% | 0.7% | +1.1% |
+| 15 | 0.4% | +6.8% | 0.2% | +0.6% |
+| 20 | 0.2% | -0.8% | 0.1% | -0.5% |
+| 25 | 0.1% | -0.4% | 0.1% | -0.4% |
+
+It removes the day-10 miss (11.1% down to 1.1%) and pays for it early in the month,
+where it is typically 1.0% off against 0.6% and runs low, because a four-week median
+lags a growing bill. Neither is better everywhere, so the default is unchanged and the
+choice is a flag: the robust method for a budget call that must not be thrown by an
+incident, the default when the first week of the month matters most. The range is the span of
 past errors, not a statistical interval, and twelve months is a small sample; the data
 is synthetic.
 

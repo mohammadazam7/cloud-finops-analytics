@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops coverage`: commitment coverage by service, with how steady the uncovered
+  usage is and the floor a commitment could cover without going unused.
 - `finops budget --method robust`: a forecast from four-week weekday medians that a cost
   spike in the last week cannot steer, with its track record next to the default's.
 - `finops budget` ends with the projection's track record at six days of the month.

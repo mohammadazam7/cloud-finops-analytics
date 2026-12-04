@@ -263,6 +263,28 @@ incident, the default when the first week of the month matters most. The range i
 past errors, not a statistical interval, and twelve months is a small sample; the data
 is synthetic.
 
+### Where is steady usage still on demand?
+
+`finops coverage` reports, per service over the last 90 days, how much usage cost a
+commitment covered, and how steady the uncovered remainder is (the coefficient of
+variation of its daily cost; 0 is flat). The floor is the uncovered cost of the
+quietest tenth of days, which a commitment sized never to go unused could cover:
+
+```text
+service                                 usage  covered  uncovered/day  steadiness  floor/day
+Amazon Relational Database Servic     112,484       0%          1,250        0.12      1,015
+Amazon Simple Storage Service          91,026       0%          1,011        0.14        786
+Amazon Elastic Compute Cloud          426,250      80%            955        0.57         63
+Virtual Machines                       32,697       0%            363        0.10        303
+```
+
+Compute is 80% covered, and what is left swings (0.57) with a floor of 63 a day, so a
+larger commitment would mostly go unused. The database is the opposite: nothing is
+covered and its 1,250 a day barely moves, so it is the next candidate. Not every row is
+a candidate in practice: storage usually has no commitment to buy, and the synthetic
+generator only applies commitments to compute (EC2 and Lambda), so this is a demonstration of the
+method on synthetic data.
+
 ## What this demonstrates
 
 - Billing data modelled to the FOCUS specification, with conformance checks on input.
@@ -353,6 +375,7 @@ finops accounts                            # which accounts are growing or shrin
 finops accounts --backtest                 # how late that status is on planted ramps
 finops review 2025-07                      # the monthly business review as Markdown
 finops budget 300000 --as-of 2026-07-05    # the month projected against a budget
+finops coverage                            # steady usage still paid on demand
 ```
 
 Definitions live in [metrics/metrics.yml](metrics/metrics.yml); the

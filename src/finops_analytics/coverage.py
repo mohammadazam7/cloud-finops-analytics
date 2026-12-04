@@ -1,0 +1,100 @@
+"""Where is steady usage still paid at the on-demand rate?
+
+A commitment is cheapest where usage is steady, and wasted where it is not. For each
+service this reports how much of its usage cost a commitment already covered, and how
+steady the uncovered part is from day to day. A service with a large, steady uncovered
+remainder is the next candidate for a commitment; one whose uncovered cost swings is
+better left on demand.
+
+Steadiness is the coefficient of variation of the daily uncovered cost (standard
+deviation over mean): 0 is perfectly flat. The floor is the uncovered cost of the
+quietest tenth of days, which is what a commitment sized not to go unused could cover.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections import defaultdict
+from dataclasses import dataclass
+
+import numpy as np
+import pyarrow as pa
+
+
+class CoverageError(ValueError):
+    """The charges cannot answer the question."""
+
+
+@dataclass(frozen=True)
+class ServiceCoverage:
+    service: str
+    usage: float  # effective cost of usage charges over the period
+    covered: float  # of which charged against a commitment
+    uncovered_daily_mean: float
+    steadiness: float  # coefficient of variation of the daily uncovered cost
+    floor: float  # 10th percentile of daily uncovered cost
+
+    @property
+    def covered_share(self) -> float:
+        return self.covered / self.usage if self.usage else 0.0
+
+
+def coverage(charges: pa.Table, last_days: int = 90) -> list[ServiceCoverage]:
+    """One row per service over the last ``last_days`` days of the charges, by uncovered
+    cost, largest first."""
+    starts = charges["ChargePeriodStart"].to_pylist()
+    if not starts:
+        raise CoverageError("there are no charges")
+    end = max(starts).date()
+    first = end - dt.timedelta(days=last_days - 1)
+    days = [first + dt.timedelta(days=i) for i in range(last_days)]
+    position = {day: i for i, day in enumerate(days)}
+    usage: dict[str, float] = defaultdict(float)
+    covered: dict[str, float] = defaultdict(float)
+    uncovered: dict[str, np.ndarray] = defaultdict(lambda: np.zeros(last_days))
+    for start, category, status, service, cost in zip(
+        starts,
+        charges["ChargeCategory"].to_pylist(),
+        charges["CommitmentDiscountStatus"].to_pylist(),
+        charges["ServiceName"].to_pylist(),
+        charges["EffectiveCost"].to_pylist(),
+        strict=True,
+    ):
+        day = start.date()
+        if category != "Usage" or day not in position:
+            continue
+        cost = float(cost)
+        usage[service] += cost
+        if status == "Used":
+            covered[service] += cost
+        else:
+            uncovered[service][position[day]] += cost
+    rows = []
+    for service, total in usage.items():
+        daily = uncovered[service]
+        mean = float(daily.mean())
+        rows.append(
+            ServiceCoverage(
+                service,
+                total,
+                covered[service],
+                mean,
+                float(daily.std() / mean) if mean > 0 else 0.0,
+                float(np.percentile(daily, 10)),
+            )
+        )
+    return sorted(rows, key=lambda r: (-(r.usage - r.covered), r.service))
+
+
+def format_coverage(rows: list[ServiceCoverage], *, top: int = 10, last_days: int = 90) -> str:
+    lines = [
+        f"Usage cost over the last {last_days} days, by what is still paid on demand:",
+        f"{'service':<34}{'usage':>11}{'covered':>9}{'uncovered/day':>15}{'steadiness':>12}"
+        f"{'floor/day':>11}",
+    ]
+    for r in rows[:top]:
+        lines.append(
+            f"{r.service[:33]:<34}{r.usage:>11,.0f}{r.covered_share:>9.0%}"
+            f"{r.uncovered_daily_mean:>15,.0f}{r.steadiness:>12.2f}{r.floor:>11,.0f}"
+        )
+    return "\n".join(lines)

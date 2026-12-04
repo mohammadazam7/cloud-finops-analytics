@@ -15,6 +15,7 @@ import pyarrow.parquet as pq
 
 from finops_analytics import accounts as account_trends
 from finops_analytics import budget as budget_check
+from finops_analytics import coverage as commitment_coverage
 from finops_analytics import forecast as forecasting
 from finops_analytics import metrics as metric_layer
 from finops_analytics import raw_zone
@@ -76,6 +77,11 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
     r.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
     r.add_argument("--out", type=Path, help="write the review here instead of printing it")
+    c = sub.add_parser("coverage", help="steady usage still paid at the on-demand rate")
+    c.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
+    c.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
+    c.add_argument("--days", type=int, default=90, help="how many recent days to look at")
+
     b = sub.add_parser("budget", help="project the month against a budget")
     b.add_argument("amount", type=float, help="the budget for the month's usage cost")
     b.add_argument("--as-of", required=True, help="the last day of known spend, YYYY-MM-DD")
@@ -258,6 +264,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _review(args)
     if args.command == "budget":
         return _budget(args)
+    if args.command == "coverage":
+        path = args.raw / args.table / f"{args.table}.parquet"
+        if not path.exists():
+            print(f"no charges at {path}; run 'finops synthesize' or 'finops load-sample' first")
+            return 2
+        try:
+            rows = commitment_coverage.coverage(pq.read_table(path), args.days)
+        except commitment_coverage.CoverageError as err:
+            print(f"finops: {err}")
+            return 2
+        print(commitment_coverage.format_coverage(rows, last_days=args.days))
+        return 0
     if args.command == "verify":
         problems = raw_zone.verify(args.out)
         for p in problems:

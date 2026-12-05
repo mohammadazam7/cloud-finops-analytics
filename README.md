@@ -285,6 +285,29 @@ a candidate in practice: storage usually has no commitment to buy, and the synth
 generator only applies commitments to compute (EC2 and Lambda), so this is a demonstration of the
 method on synthetic data.
 
+`--discount` adds how large an extra commitment would have saved the most, sized on the
+uncovered daily cost with the rule in `commitments.best_level` (the discount quantile), and
+`--service` limits it to services that can take one:
+
+```bash
+finops coverage --discount 0.28 --service "Amazon Relational Database Service" \
+  --service "Virtual Machines" --service "Amazon Elastic Compute Cloud" --service "AWS Lambda"
+```
+
+```text
+service                             commit/day    saving  of uncovered   used
+Amazon Relational Database Servic        1,082    25,705         22.9%    98%
+Virtual Machines                           351     7,765         23.7%    97%
+Amazon Elastic Compute Cloud               351     2,930          3.4%    81%
+AWS Lambda                                   9        87          3.2%    82%
+```
+
+The steadiness column predicted this. The database and the virtual machines are flat, so
+a commitment near their floor is used 97% to 98% of the time and saves close to the full
+28% on what it covers. Compute's remainder swings, so the best extra commitment saves
+3.4% of it and a fifth would go unused. These are 90-day look-backs on synthetic data,
+and daily totals overstate what an hourly commitment would save.
+
 ## What this demonstrates
 
 - Billing data modelled to the FOCUS specification, with conformance checks on input.

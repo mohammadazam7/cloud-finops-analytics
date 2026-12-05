@@ -81,6 +81,17 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
     c.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
     c.add_argument("--days", type=int, default=90, help="how many recent days to look at")
+    c.add_argument(
+        "--discount",
+        type=float,
+        help="also size the extra commitment that would have saved the most at this discount",
+    )
+    c.add_argument(
+        "--service",
+        action="append",
+        metavar="NAME",
+        help="size commitments only for this service; repeatable (default: every service)",
+    )
 
     b = sub.add_parser("budget", help="project the month against a budget")
     b.add_argument("amount", type=float, help="the budget for the month's usage cost")
@@ -270,11 +281,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"no charges at {path}; run 'finops synthesize' or 'finops load-sample' first")
             return 2
         try:
-            rows = commitment_coverage.coverage(pq.read_table(path), args.days)
+            table = pq.read_table(path)
+            rows = commitment_coverage.coverage(table, args.days)
         except commitment_coverage.CoverageError as err:
             print(f"finops: {err}")
             return 2
         print(commitment_coverage.format_coverage(rows, last_days=args.days))
+        if args.discount is not None:
+            if not 0 < args.discount < 1:
+                print("finops: --discount must be between 0 and 1")
+                return 2
+            sized = commitment_coverage.proposals(table, args.discount, args.days, args.service)
+            print()
+            print(
+                commitment_coverage.format_proposals(
+                    sized, discount=args.discount, last_days=args.days
+                )
+            )
         return 0
     if args.command == "verify":
         problems = raw_zone.verify(args.out)

@@ -98,3 +98,15 @@ def test_the_command_sizes_commitments_for_the_named_services(tmp_path, capsys) 
         out[0].endswith("at a 28% discount:") and len(out) == 3 and out[2].startswith("AWS Lambda")
     )
     assert main(["coverage", "--raw", str(tmp_path), "--discount", "1.5"]) == 2
+
+
+def test_the_proposal_backtest_sizes_on_the_past_and_scores_the_next_window() -> None:
+    from finops_analytics.coverage import CoverageError, backtest_proposal
+
+    rows = [(day, "Usage", None, "steady", 100.0) for day in range(90)]
+    summary = backtest_proposal(charges(rows), "steady", 0.3, history=60, horizon=30)
+    assert summary.folds == 1 and summary.utilization == 1.0
+    assert summary.saving == pytest.approx(30 * 30) and summary.saving_share == pytest.approx(0.3)
+    assert summary.hindsight_share == pytest.approx(0.3)
+    with pytest.raises(CoverageError, match="no usage charges for 'other'"):
+        backtest_proposal(charges(rows), "other", 0.3)

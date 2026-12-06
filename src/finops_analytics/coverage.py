@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 import pyarrow as pa
 
-from finops_analytics.commitments import best_level, evaluate
+from finops_analytics.commitments import Summary, backtest, best_level, evaluate, summarize
 
 
 class CoverageError(ValueError):
@@ -166,3 +166,36 @@ def format_proposals(
             f"{r.saving_share:>14.1%}{r.utilization:>7.0%}"
         )
     return "\n".join(lines)
+
+
+def backtest_proposal(
+    charges: pa.Table,
+    service: str,
+    discount: float,
+    *,
+    history: int = 60,
+    horizon: int = 30,
+    step: int = 30,
+) -> Summary:
+    """Would sizing the extra commitment on past uncovered cost have paid off?
+
+    ``proposals`` looks back; this checks it forward. Over every day in the charges,
+    the level is chosen from ``history`` days of the service's uncovered daily cost
+    with the same rule and scored on the next ``horizon`` days, as in
+    ``commitments.backtest``. The summary's ``hindsight_share`` is what the best level
+    for each scored window would have saved, which no rule can know in advance.
+    """
+    starts = charges["ChargePeriodStart"].to_pylist()
+    if not starts:
+        raise CoverageError("there are no charges")
+    span = (max(starts).date() - min(starts).date()).days + 1
+    _, _, uncovered = _daily(charges, span)
+    if service not in uncovered:
+        raise CoverageError(f"no usage charges for {service!r}")
+    rule = "best past level"
+    return summarize(
+        rule,
+        backtest(
+            uncovered[service], discount, rule=rule, history=history, horizon=horizon, step=step
+        ),
+    )

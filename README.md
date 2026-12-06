@@ -308,6 +308,22 @@ a commitment near their floor is used 97% to 98% of the time and saves close to 
 3.4% of it and a fifth would go unused. These are 90-day look-backs on synthetic data,
 and daily totals overstate what an hourly commitment would save.
 
+That table looks back. `coverage.backtest_proposal` checks it forward: over the two
+years of charges, size on 60 days of a service's uncovered cost, score on the next 30,
+and move on 30 days, 22 windows in all:
+
+| Service | Saved, share of uncovered | Worst window | Used | Best possible in hindsight |
+|---|---|---|---|---|
+| Amazon Relational Database Service | 22.7% | 20.4% | 97% | 23.1% |
+| Virtual Machines | 23.6% | 23.1% | 98% | 23.9% |
+| Amazon Elastic Compute Cloud | 2.9% | -0.8% | 77% | 4.2% |
+| AWS Lambda | 2.6% | -1.4% | 77% | 4.0% |
+
+For the flat services, sizing on the past gets within half a point of the best level
+known only afterwards, and no window loses money. For compute, sized the same way,
+some 30-day windows cost more than paying on demand, and even perfect hindsight saves
+about 4%. Synthetic data, daily totals, a 28% discount.
+
 ## What this demonstrates
 
 - Billing data modelled to the FOCUS specification, with conformance checks on input.

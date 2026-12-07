@@ -69,7 +69,7 @@ duckdb==2.0.0
     # via
     #   finops-analytics (pyproject.toml)
     #   dbt-duckdb
-filelock==4.2.7
+filelock==4.3.3
     # via
     #   cachecontrol
     #   python-discovery

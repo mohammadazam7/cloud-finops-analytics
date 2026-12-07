@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `coverage.backtest_proposal`: sizes the extra commitment on past uncovered cost and
+  scores it on the following window, against the best level in hindsight.
+- `finops coverage --discount [--service NAME]`: the extra commitment per service that
+  would have saved the most on the uncovered cost, with its saving and utilization.
 - `finops coverage`: commitment coverage by service, with how steady the uncovered
   usage is and the floor a commitment could cover without going unused.
 - `finops budget --method robust`: a forecast from four-week weekday medians that a cost

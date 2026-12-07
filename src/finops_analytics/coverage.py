@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass
 
 import numpy as np
 import pyarrow as pa
+
+from finops_analytics.commitments import Summary, backtest, best_level, evaluate, summarize
 
 
 class CoverageError(ValueError):
@@ -39,9 +42,10 @@ class ServiceCoverage:
         return self.covered / self.usage if self.usage else 0.0
 
 
-def coverage(charges: pa.Table, last_days: int = 90) -> list[ServiceCoverage]:
-    """One row per service over the last ``last_days`` days of the charges, by uncovered
-    cost, largest first."""
+def _daily(
+    charges: pa.Table, last_days: int
+) -> tuple[dict[str, float], dict[str, float], dict[str, np.ndarray]]:
+    """Usage cost, covered cost and daily uncovered cost per service."""
     starts = charges["ChargePeriodStart"].to_pylist()
     if not starts:
         raise CoverageError("there are no charges")
@@ -69,6 +73,13 @@ def coverage(charges: pa.Table, last_days: int = 90) -> list[ServiceCoverage]:
             covered[service] += cost
         else:
             uncovered[service][position[day]] += cost
+    return usage, covered, uncovered
+
+
+def coverage(charges: pa.Table, last_days: int = 90) -> list[ServiceCoverage]:
+    """One row per service over the last ``last_days`` days of the charges, by uncovered
+    cost, largest first."""
+    usage, covered, uncovered = _daily(charges, last_days)
     rows = []
     for service, total in usage.items():
         daily = uncovered[service]
@@ -98,3 +109,93 @@ def format_coverage(rows: list[ServiceCoverage], *, top: int = 10, last_days: in
             f"{r.uncovered_daily_mean:>15,.0f}{r.steadiness:>12.2f}{r.floor:>11,.0f}"
         )
     return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Proposal:
+    service: str
+    commitment: float  # on-demand value of usage to commit per day
+    saving: float  # over the period, had it been in place
+    saving_share: float  # of the uncovered cost
+    utilization: float  # share of the commitment that would have been used
+
+
+def proposals(
+    charges: pa.Table,
+    discount: float,
+    last_days: int = 90,
+    services: Collection[str] | None = None,
+) -> list[Proposal]:
+    """For each service, the extra commitment that would have saved the most.
+
+    The level is chosen on the uncovered daily cost alone, so it sits on top of the
+    commitments already bought, with the rule from ``commitments.best_level``. It is a
+    look back, not a forecast: it says what the last ``last_days`` days would have
+    rewarded, and ``commitments.backtest`` is the check on whether that holds. Whether a
+    service can take a commitment at ``discount`` at all depends on the provider and
+    the plan, so ``services`` limits the answer to those that can (storage and network
+    charges usually cannot); ``None`` keeps them all. Services with nothing to commit are
+    left out. Largest saving first.
+    """
+    _, _, uncovered = _daily(charges, last_days)
+    rows = []
+    for service, daily in uncovered.items():
+        if services is not None and service not in services:
+            continue
+        level = best_level(daily, discount)
+        if level <= 0:
+            continue
+        outcome = evaluate(daily, level, discount)
+        rows.append(
+            Proposal(service, level, outcome.saving, outcome.saving_share, outcome.utilization)
+        )
+    return sorted(rows, key=lambda r: (-r.saving, r.service))
+
+
+def format_proposals(
+    rows: list[Proposal], *, discount: float, top: int = 10, last_days: int = 90
+) -> str:
+    lines = [
+        f"Extra commitment that would have saved the most over the last {last_days} days, "
+        f"at a {discount:.0%} discount:",
+        f"{'service':<34}{'commit/day':>12}{'saving':>10}{'of uncovered':>14}{'used':>7}",
+    ]
+    for r in rows[:top]:
+        lines.append(
+            f"{r.service[:33]:<34}{r.commitment:>12,.0f}{r.saving:>10,.0f}"
+            f"{r.saving_share:>14.1%}{r.utilization:>7.0%}"
+        )
+    return "\n".join(lines)
+
+
+def backtest_proposal(
+    charges: pa.Table,
+    service: str,
+    discount: float,
+    *,
+    history: int = 60,
+    horizon: int = 30,
+    step: int = 30,
+) -> Summary:
+    """Would sizing the extra commitment on past uncovered cost have paid off?
+
+    ``proposals`` looks back; this checks it forward. Over every day in the charges,
+    the level is chosen from ``history`` days of the service's uncovered daily cost
+    with the same rule and scored on the next ``horizon`` days, as in
+    ``commitments.backtest``. The summary's ``hindsight_share`` is what the best level
+    for each scored window would have saved, which no rule can know in advance.
+    """
+    starts = charges["ChargePeriodStart"].to_pylist()
+    if not starts:
+        raise CoverageError("there are no charges")
+    span = (max(starts).date() - min(starts).date()).days + 1
+    _, _, uncovered = _daily(charges, span)
+    if service not in uncovered:
+        raise CoverageError(f"no usage charges for {service!r}")
+    rule = "best past level"
+    return summarize(
+        rule,
+        backtest(
+            uncovered[service], discount, rule=rule, history=history, horizon=horizon, step=step
+        ),
+    )

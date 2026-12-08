@@ -199,3 +199,18 @@ def backtest_proposal(
             uncovered[service], discount, rule=rule, history=history, horizon=horizon, step=step
         ),
     )
+
+
+def format_backtests(rows: list[tuple[str, Summary]], *, discount: float) -> str:
+    """One line per service: sized on 60 days, scored on the next 30, at ``discount``."""
+    lines = [
+        f"Sized on the past 60 days, scored on the next 30, at a {discount:.0%} discount:",
+        f"{'service':<34}{'windows':>8}{'saved':>8}{'worst':>8}{'used':>7}{'hindsight':>11}",
+    ]
+    for name, r in rows:
+        lines.append(
+            f"{name[:33]:<34}{r.folds:>8}{r.saving_share:>8.1%}{r.worst_fold_share:>8.1%}"
+            f"{r.utilization:>7.0%}{r.hindsight_share:>11.1%}"
+        )
+    lines.append("saved, worst and hindsight are shares of the uncovered cost")
+    return "\n".join(lines)

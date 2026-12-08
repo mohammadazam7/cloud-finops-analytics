@@ -92,6 +92,12 @@ def _parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="size commitments only for this service; repeatable (default: every service)",
     )
+    c.add_argument(
+        "--backtest",
+        action="store_true",
+        help="with --discount and --service, also check the sizing forward in time: "
+        "size on 60 days, score the next 30, across all the charges",
+    )
 
     b = sub.add_parser("budget", help="project the month against a budget")
     b.add_argument("amount", type=float, help="the budget for the month's usage cost")
@@ -298,6 +304,26 @@ def main(argv: Sequence[str] | None = None) -> int:
                     sized, discount=args.discount, last_days=args.days
                 )
             )
+            if args.backtest:
+                if not args.service:
+                    print("finops: --backtest needs at least one --service")
+                    return 2
+                print()
+                print(
+                    commitment_coverage.format_backtests(
+                        [
+                            (
+                                name,
+                                commitment_coverage.backtest_proposal(table, name, args.discount),
+                            )
+                            for name in args.service
+                        ],
+                        discount=args.discount,
+                    )
+                )
+        elif args.backtest:
+            print("finops: --backtest needs --discount")
+            return 2
         return 0
     if args.command == "verify":
         problems = raw_zone.verify(args.out)

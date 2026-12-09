@@ -110,3 +110,15 @@ def test_the_proposal_backtest_sizes_on_the_past_and_scores_the_next_window() ->
     assert summary.hindsight_share == pytest.approx(0.3)
     with pytest.raises(CoverageError, match="no usage charges for 'other'"):
         backtest_proposal(charges(rows), "other", 0.3)
+
+
+def test_the_command_backtests_the_sizing_for_named_services(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
+    target = tmp_path / "synthetic_charges" / "synthetic_charges.parquet"
+    target.parent.mkdir()
+    pq.write_table(generate().charges, target)
+    base = ["coverage", "--raw", str(tmp_path)]
+    assert main([*base, "--discount", "0.28", "--service", "AWS Lambda", "--backtest"]) == 0
+    block = capsys.readouterr().out.split("\n\n")[2].splitlines()
+    assert block[0].startswith("Sized on the past 60 days") and block[2].startswith("AWS Lambda")
+    assert main([*base, "--backtest"]) == 2
+    assert main([*base, "--discount", "0.28", "--backtest"]) == 2

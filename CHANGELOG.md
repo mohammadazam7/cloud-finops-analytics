@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops coverage --discount D --service NAME --backtest`: the forward check of the sizing
+  per named service, from the command line.
 - `coverage.backtest_proposal`: sizes the extra commitment on past uncovered cost and
   scores it on the following window, against the best level in hindsight.
 - `finops coverage --discount [--service NAME]`: the extra commitment per service that

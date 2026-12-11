@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `finops coverage --json`: the coverage table as JSON.
 - `finops coverage --discount D --service NAME --backtest`: the forward check of the sizing
   per named service, from the command line.
 - `coverage.backtest_proposal`: sizes the extra commitment on past uncovered cost and

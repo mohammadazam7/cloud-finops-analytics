@@ -122,3 +122,26 @@ def test_the_command_backtests_the_sizing_for_named_services(tmp_path, capsys) -
     assert block[0].startswith("Sized on the past 60 days") and block[2].startswith("AWS Lambda")
     assert main([*base, "--backtest"]) == 2
     assert main([*base, "--discount", "0.28", "--backtest"]) == 2
+
+
+def test_the_coverage_table_as_json(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
+    import json
+
+    target = tmp_path / "synthetic_charges" / "synthetic_charges.parquet"
+    target.parent.mkdir()
+    pq.write_table(generate().charges, target)
+    assert main(["coverage", "--raw", str(tmp_path), "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["last_days"] == 90 and data["services"]
+    first = data["services"][0]
+    assert set(first) == {
+        "service",
+        "usage",
+        "covered",
+        "covered_share",
+        "uncovered_daily_mean",
+        "steadiness",
+        "floor",
+    }
+    uncovered = [s["usage"] - s["covered"] for s in data["services"]]
+    assert uncovered == sorted(uncovered, reverse=True)

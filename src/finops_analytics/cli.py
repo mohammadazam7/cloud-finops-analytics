@@ -81,6 +81,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--raw", type=Path, default=Path("data/raw"), help="raw zone to read")
     c.add_argument("--table", default="synthetic_charges", help="raw zone table of charges")
     c.add_argument("--days", type=int, default=90, help="how many recent days to look at")
+    c.add_argument("--json", action="store_true", help="print the coverage table as JSON")
     c.add_argument(
         "--discount",
         type=float,
@@ -292,6 +293,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         except commitment_coverage.CoverageError as err:
             print(f"finops: {err}")
             return 2
+        if args.json:
+            print(commitment_coverage.coverage_json(rows, last_days=args.days))
+            return 0
         print(commitment_coverage.format_coverage(rows, last_days=args.days))
         if args.discount is not None:
             if not 0 < args.discount < 1:

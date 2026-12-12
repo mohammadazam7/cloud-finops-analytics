@@ -308,6 +308,8 @@ a commitment near their floor is used 97% to 98% of the time and saves close to 
 3.4% of it and a fifth would go unused. These are 90-day look-backs on synthetic data,
 and daily totals overstate what an hourly commitment would save.
 
+`finops coverage --json` prints the coverage table as JSON for a dashboard.
+
 That table looks back. `--backtest` (or `coverage.backtest_proposal`) checks it forward: over the two
 years of charges, size on 60 days of a service's uncovered cost, score on the next 30,
 and move on 30 days, 22 windows in all:

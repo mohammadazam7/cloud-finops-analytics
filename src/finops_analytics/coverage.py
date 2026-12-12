@@ -14,6 +14,7 @@ quietest tenth of days, which is what a commitment sized not to go unused could 
 from __future__ import annotations
 
 import datetime as dt
+import json
 from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -214,3 +215,25 @@ def format_backtests(rows: list[tuple[str, Summary]], *, discount: float) -> str
         )
     lines.append("saved, worst and hindsight are shares of the uncovered cost")
     return "\n".join(lines)
+
+
+def coverage_json(rows: list[ServiceCoverage], *, last_days: int = 90) -> str:
+    """The coverage rows as JSON, largest uncovered cost first, for a dashboard."""
+    return json.dumps(
+        {
+            "last_days": last_days,
+            "services": [
+                {
+                    "service": r.service,
+                    "usage": round(r.usage, 2),
+                    "covered": round(r.covered, 2),
+                    "covered_share": round(r.covered_share, 4),
+                    "uncovered_daily_mean": round(r.uncovered_daily_mean, 2),
+                    "steadiness": round(r.steadiness, 4),
+                    "floor": round(r.floor, 2),
+                }
+                for r in rows
+            ],
+        },
+        indent=2,
+    )

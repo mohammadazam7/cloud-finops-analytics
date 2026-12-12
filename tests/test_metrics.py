@@ -144,3 +144,9 @@ def test_cli_metric(warehouse: Path, capsys: pytest.CaptureFixture[str], tmp_pat
     out = tmp_path / "dict.md"
     assert main(["metrics", "--out", str(out)]) == 0
     assert out.read_text().startswith("# Metric dictionary")
+
+
+def test_the_metric_dictionary_can_go_into_a_new_folder(tmp_path: Path) -> None:
+    out = tmp_path / "site" / "docs" / "metric_dictionary.md"
+    assert main(["metrics", "--out", str(out)]) == 0
+    assert out.read_text().startswith("#")

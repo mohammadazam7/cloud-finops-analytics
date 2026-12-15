@@ -36,6 +36,10 @@ All notable changes are recorded here. The format follows
 - Daily anomaly detection per account, service and region against a median and MAD
   baseline, scored against the anomalies planted in the synthetic history.
 
+### Fixed
+- `finops metrics --out` creates the folder if it does not exist, as `finops review --out`
+  already did.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

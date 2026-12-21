@@ -269,6 +269,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"synthetic_charges {billing.charges.num_rows:,} rows (synthetic)")
         return 0
     if args.command == "metrics":
+        args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(metric_layer.dictionary(metric_layer.load()), encoding="utf-8")
         print(args.out)
         return 0

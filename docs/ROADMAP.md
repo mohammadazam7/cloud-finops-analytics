@@ -14,12 +14,13 @@ items are done.
 - [x] **M3: Forecasting and anomalies** (Nov 27). Per-service spend
       forecasting with rolling-origin backtests and prediction intervals; anomaly
       detection with attribution to service, account, region and SKU.
-- [ ] **M4: Commitments and accounts** (Nov 20 to Nov 27). Commitment planning as an
-      optimisation over the usage distribution, with expected savings and risk (done);
-      a growing or shrinking status per account with its detection delay measured
-      (done); cohort analysis.
-- [ ] **M5: Reporting and Spend Atlas** (Nov 28 to Dec 6). LookML model validated in
-      CI, an automated monthly business review (done Nov 30), and an interactive 3D
-      web app.
-- [ ] **M6: v1.0** (Dec 7 to Dec 11). Problem statement, quarterly roadmap, executive
-      readout with recommendations, architecture notes, decision records and release.
+- [x] **M4: Commitments and accounts** (Nov 20 to Dec 20). Commitment planning as an
+      optimisation over the usage distribution, with expected savings and risk;
+      commitment coverage by service with a backtested sizing; a growing or shrinking
+      status per account with its detection delay measured.
+- [x] **M5: Reporting** (Nov 28 to Dec 20). An automated monthly business review and a
+      budget projection with its track record.
+- [x] **M6: v1.0** (Dec 26). Architecture notes, decision records and the 1.0.0 release.
+
+After 1.0, not scheduled: cohort analysis of accounts, a LookML model validated in CI,
+and an interactive 3D view of spend.

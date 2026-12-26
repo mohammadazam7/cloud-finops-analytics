@@ -6,10 +6,11 @@ Cloud cost and consumption analytics on billing data in the FinOps Foundation's 
 format: where the money goes, where it is heading, why it moved, and how much a
 commitment would save.
 
-> **Status:** in development. FOCUS ingestion, the dbt cost models and the governed
-> metric layer, forecasting, anomaly detection, attribution of a change in spend,
-> commitment planning, account trends and the monthly review are in place. See the
-> [roadmap](docs/ROADMAP.md) for milestone dates.
+> **Status:** 1.0.0. FOCUS ingestion with conformance checks, the dbt cost models and
+> the governed metric layer, spend forecasting with backtests, anomaly detection,
+> attribution of a change in spend, commitment coverage and planning, account trends,
+> budget projection and the monthly business review. A LookML model, cohort analysis
+> and an interactive 3D view are not part of 1.0; see the [roadmap](docs/ROADMAP.md).
 
 ## Results at a glance
 
@@ -22,7 +23,6 @@ plus the FinOps Foundation FOCUS sample:
 | Synthetic effective savings rate (1 minus effective over list cost) | 37.7% |
 | AWS savings plan utilization / coverage | 99.8% / 83.6% |
 | Unused AWS commitment | 3,916 USD |
-| dbt build (models, contracts and tests) | 42 of 42 pass |
 | Planted cost anomalies found (synthetic) | 17 of 18 |
 | Anomaly incidents raised that match a planted anomaly | 17 of 21 |
 
@@ -377,9 +377,7 @@ flowchart LR
     CM --> AD[Anomaly detection<br/>and attribution]
     CM --> CP[Commitment planner]
     CM --> AH[Account health<br/>and churn risk]
-    CM --> L[LookML model]
     CM --> MBR[Monthly business review]
-    CM --> SA[Spend Atlas<br/>3D web app]
 ```
 
 | Layer | Responsibility |
@@ -388,7 +386,7 @@ flowchart LR
 | dbt models | `fct_cost_daily`, `fct_commitment_utilization`, `dim_service`, `dim_account`, `dim_region`, `dim_sku`; incremental, partitioned by charge date and clustered by service and account |
 | Cost metrics | Billed, effective and amortized cost, unit cost, commitment coverage and utilization, savings rate |
 | Analytics | Forecasting with backtests, anomaly detection with attribution, commitment planning, account health |
-| Reporting | LookML model, automated monthly business review, interactive 3D app |
+| Reporting | Automated monthly business review as Markdown, budget projection |
 
 SQL is written in the BigQuery dialect. Continuous integration runs the same dbt models
 on DuckDB, so every change is built and tested without cloud credentials; a BigQuery

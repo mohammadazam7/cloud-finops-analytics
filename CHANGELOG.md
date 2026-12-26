@@ -5,6 +5,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+First stable release: FOCUS ingestion, the cost models and metric layer, forecasting,
+anomalies, commitment planning and coverage, account trends, budgets and the monthly
+review. The `finops` command-line options follow semantic versioning from here.
+
 ### Added
 - `finops coverage --json`: the coverage table as JSON.
 - `finops coverage --discount D --service NAME --backtest`: the forward check of the sizing
@@ -68,6 +74,7 @@ All notable changes are recorded here. The format follows
 - Project foundation: package layout, CI (ruff, mypy in strict mode, pytest on Python
   3.11 to 3.13), roadmap, issue and pull request templates.
 
-[Unreleased]: https://github.com/mohammadazam7/cloud-finops-analytics/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mohammadazam7/cloud-finops-analytics/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mohammadazam7/cloud-finops-analytics/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/mohammadazam7/cloud-finops-analytics/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mohammadazam7/cloud-finops-analytics/releases/tag/v0.1.0
